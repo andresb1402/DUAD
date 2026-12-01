@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+transactions_*
+.pytest_cache/
+transactions.json
+try_it.py
+*_report.csv
