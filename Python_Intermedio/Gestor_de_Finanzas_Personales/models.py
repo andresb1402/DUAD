@@ -86,6 +86,7 @@ class FinanceManager:
             return self.list_of_categories[clean_name]
         return None
 
+
     def add_transaction(self, transaction):
         if not self.list_of_categories:
             raise ValueError("No categories available.")

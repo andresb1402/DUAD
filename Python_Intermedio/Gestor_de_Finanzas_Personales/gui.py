@@ -594,9 +594,6 @@ def open_categories_window():
     categories_window.close()
 
 def open_metrics_window():
-    current_metrics_data = []
-    current_metrics_type = "Summary"
-
     layout_metrics = [
         [sg.Text("Metrics Viewer", font=("Helvetica", 16, "bold"))],
         # Date Filter Row
@@ -655,9 +652,6 @@ def open_metrics_window():
             return None
 
     def export_table_to_csv(default_filename, headers, rows):
-        if not rows:
-            sg.popup_warning("No data to export.", title="Empty Table")
-            return
 
         file_path = sg.popup_get_file(
             "Save report as...",
@@ -670,7 +664,7 @@ def open_metrics_window():
         if file_path:
             try:
                 with open(
-                    file_path, mode="w", newline="", encoding="utf-8"
+                    file_path, mode="w", newline="", encoding="utf-8-sig"
                 ) as file:
                     writer = csv.writer(file)
                     if headers:
@@ -700,36 +694,49 @@ def open_metrics_window():
             metrics_data = get_metrics_or_none(manager.get_summary_metrics, d_from, d_to)
             if metrics_data is None:
                 continue
-            current_metrics_type = "Summary"
-            current_metrics_data = metrics_data
             metrics_window["-METRICS-TABLE-"].update(
-                values=current_metrics_data
+                values=metrics_data
             )
 
         if event == "-BTN-EXP-CAT-":
             metrics_data = get_metrics_or_none(manager.get_expenses_by_category, d_from, d_to)
             if metrics_data is None:
                 continue
-            current_metrics_type = "Expenses_by_Category"
-            current_metrics_data = metrics_data
             metrics_window["-METRICS-TABLE-"].update(
-                values=current_metrics_data
+                values=metrics_data
             )
 
         if event == "-BTN-INC-CAT-":
             metrics_data = get_metrics_or_none(manager.get_income_by_category, d_from, d_to)
             if metrics_data is None:
                 continue
-            current_metrics_type = "Incomes_by_Category"
-            current_metrics_data = metrics_data
             metrics_window["-METRICS-TABLE-"].update(
-                values=current_metrics_data
+                values=metrics_data
             )
 
         if event == "-EXPORT_CSV-":
-            headers = ["Category", "Amount"]
-            filename = f"{current_metrics_type.lower()}_report"
-            export_table_to_csv(filename, headers, current_metrics_data)
+            headers = ["Date", "Title", "Category", "Transaction Type", "Amount (₡)", "Payment Method"]
+            
+            transactions = manager.get_transactions()
+            transactions_list = []
+            if transactions:
+                for t in transactions:
+                    row = t.date, t.title, t.category, t.transaction_type, t.amount, t.payment_method
+                    transactions_list.append(row)
+            else:
+                sg.popup("No data to export.", title="Empty Table")
+            
+
+            # Totals
+            spacer = []
+            block_title = ["Totals:"]
+            totals = manager.get_summary_metrics()
+
+            transactions_list.extend([spacer, block_title])
+            transactions_list.extend(totals)
+
+            filename = "transactions_report"
+            export_table_to_csv(filename, headers, transactions_list)
 
     metrics_window.close()
 
