@@ -1,11 +1,10 @@
 import csv
-from datetime import datetime
 import FreeSimpleGUI as sg
 
 from data import json_file_reader, save_to_file, backup_corrupted_file, save_rejected_transactions, CorruptedFileError
 from models import FinanceManager, Transaction
 
-DB_FILE = "transactions.json"
+DB_FILE = "prueba.json"
 manager = FinanceManager()
 
 categories_list = [
@@ -262,7 +261,16 @@ def open_transactions_window():
     def refresh_table(search_query="", date_from_str="", date_to_str=""):
         filtered = manager.get_transactions()
 
-        # 1. Text Search Filter
+        # 1. Date Range Filter
+        if date_from_str and date_to_str:
+            try:
+                filtered = manager.filter_by_date(date_from_str, date_to_str)
+
+            except ValueError as e:
+                sg.popup_error(e)
+                return current_visible_transactions
+
+        # 2. Text Search Filter
         if search_query:
             q = search_query.lower()
             filtered = [
@@ -274,35 +282,6 @@ def open_transactions_window():
                 or q in f"{t.amount:.2f}"
                 or q in str(t.amount)
             ]
-
-        # 2. Date Range Filter
-        if date_from_str and date_to_str:
-            try:
-                d_start = datetime.strptime(date_from_str, "%d/%m/%Y")
-                d_end = datetime.strptime(date_to_str, "%d/%m/%Y")
-
-                if d_start > d_end:
-                    sg.popup_error(
-                        "End date must be greater than or equal to Start date."
-                    )
-                    return filtered
-
-                temp_filtered = []
-                for t in filtered:
-                    try:
-                        t_date = datetime.strptime(t.date, "%d/%m/%Y")
-                        if d_start <= t_date <= d_end:
-                            temp_filtered.append(t)
-                    except ValueError:
-                        continue
-
-                filtered = temp_filtered
-
-            except ValueError:
-                sg.popup_error(
-                    "Invalid date format. Please use DD/MM/YYYY."
-                )
-                return filtered
 
         trans_window["-TABLE-"].update(values=get_table_data(filtered))
         return filtered
@@ -339,6 +318,9 @@ def open_transactions_window():
                     date_from_str=from_val,
                     date_to_str=to_val,
                 )
+
+                if not current_visible_transactions:
+                    sg.popup('No transactions found for the selected filters.')
 
         if event == "-CLEAR-DATES-":
             trans_window["-DATE-FROM-"].update("")
@@ -663,6 +645,15 @@ def open_metrics_window():
 
     metrics_window = sg.Window("Metrics Viewer", layout_metrics, modal=True)
 
+    def get_metrics_or_none(metrics_method, date_from, date_to):
+        try:
+            results = metrics_method(date_from, date_to)
+            return results
+        
+        except ValueError as e:
+            sg.popup_error(f"Error: {e}")
+            return None
+
     def export_table_to_csv(default_filename, headers, rows):
         if not rows:
             sg.popup_warning("No data to export.", title="Empty Table")
@@ -706,26 +697,31 @@ def open_metrics_window():
         d_to = values["-M-DATE-TO-"].strip()
 
         if event == "-BTN-SUMMARY-":
+            metrics_data = get_metrics_or_none(manager.get_summary_metrics, d_from, d_to)
+            if metrics_data is None:
+                continue
             current_metrics_type = "Summary"
-            current_metrics_data = manager.get_summary_metrics(d_from, d_to)
+            current_metrics_data = metrics_data
             metrics_window["-METRICS-TABLE-"].update(
                 values=current_metrics_data
             )
 
         if event == "-BTN-EXP-CAT-":
+            metrics_data = get_metrics_or_none(manager.get_expenses_by_category, d_from, d_to)
+            if metrics_data is None:
+                continue
             current_metrics_type = "Expenses_by_Category"
-            current_metrics_data = manager.get_expenses_by_category(
-                d_from, d_to
-            )
+            current_metrics_data = metrics_data
             metrics_window["-METRICS-TABLE-"].update(
                 values=current_metrics_data
             )
 
         if event == "-BTN-INC-CAT-":
+            metrics_data = get_metrics_or_none(manager.get_income_by_category, d_from, d_to)
+            if metrics_data is None:
+                continue
             current_metrics_type = "Incomes_by_Category"
-            current_metrics_data = manager.get_income_by_category(
-                d_from, d_to
-            )
+            current_metrics_data = metrics_data
             metrics_window["-METRICS-TABLE-"].update(
                 values=current_metrics_data
             )
