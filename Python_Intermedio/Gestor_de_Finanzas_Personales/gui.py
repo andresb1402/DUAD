@@ -4,7 +4,7 @@ import FreeSimpleGUI as sg
 from data import json_file_reader, save_to_file, backup_corrupted_file, save_rejected_transactions, CorruptedFileError
 from models import FinanceManager, Transaction
 
-DB_FILE = "prueba.json"
+DB_FILE = "transactions.json"
 manager = FinanceManager()
 
 categories_list = [
@@ -259,16 +259,8 @@ def open_transactions_window():
     )
 
     def refresh_table(search_query="", date_from_str="", date_to_str=""):
-        filtered = manager.get_transactions()
-
         # 1. Date Range Filter
-        if date_from_str and date_to_str:
-            try:
-                filtered = manager.filter_by_date(date_from_str, date_to_str)
-
-            except ValueError as e:
-                sg.popup_error(e)
-                return current_visible_transactions
+        filtered = manager.filter_by_date(date_from_str, date_to_str)
 
         # 2. Text Search Filter
         if search_query:
@@ -288,6 +280,9 @@ def open_transactions_window():
 
     current_visible_transactions = manager.get_transactions()
 
+    applied_date_from = ""
+    applied_date_to = ""
+    
     while True:
         event, values = trans_window.read()
 
@@ -302,30 +297,39 @@ def open_transactions_window():
         if event == "-SEARCH-":
             current_visible_transactions = refresh_table(
                 search_query=values["-SEARCH-"].strip(),
-                date_from_str=values["-DATE-FROM-"].strip(),
-                date_to_str=values["-DATE-TO-"].strip(),
+                date_from_str=applied_date_from,
+                date_to_str=applied_date_to,
             )
 
         if event == "-FILTER-DATES-":
+            
             from_val = values["-DATE-FROM-"].strip()
             to_val = values["-DATE-TO-"].strip()
 
-            if not from_val or not to_val:
-                sg.popup_error("Please enter both Start Date and End Date.")
-            else:
-                current_visible_transactions = refresh_table(
-                    search_query=values["-SEARCH-"].strip(),
-                    date_from_str=from_val,
-                    date_to_str=to_val,
-                )
+            try:
+                manager.filter_by_date(from_val, to_val)
+                
+            except ValueError as e:
+                sg.popup_error(f"Error: {e}")
+                continue
 
-                if not current_visible_transactions:
-                    sg.popup('No transactions found for the selected filters.')
+            applied_date_from = from_val
+            applied_date_to = to_val
+            current_visible_transactions = refresh_table(
+                search_query=values["-SEARCH-"].strip(),
+                date_from_str=applied_date_from,
+                date_to_str=applied_date_to,
+            )
+
+            if not current_visible_transactions:
+                sg.popup('No transactions found for the selected filters.')  
 
         if event == "-CLEAR-DATES-":
             trans_window["-DATE-FROM-"].update("")
             trans_window["-DATE-TO-"].update("")
             trans_window["-SEARCH-"].update("")
+            applied_date_from = ""
+            applied_date_to = ""
             current_visible_transactions = refresh_table(
                 search_query="", date_from_str="", date_to_str=""
             )
@@ -397,8 +401,8 @@ def open_transactions_window():
 
                 current_visible_transactions = refresh_table(
                     search_query=values["-SEARCH-"].strip(),
-                    date_from_str=values["-DATE-FROM-"].strip(),
-                    date_to_str=values["-DATE-TO-"].strip(),
+                    date_from_str=applied_date_from,
+                    date_to_str=applied_date_to,
                 )
 
                 if delete_succeeded:
@@ -461,8 +465,8 @@ def open_transactions_window():
             # Refresh table with active filters
             current_visible_transactions = refresh_table(
                 search_query=values["-SEARCH-"].strip(),
-                date_from_str=values["-DATE-FROM-"].strip(),
-                date_to_str=values["-DATE-TO-"].strip(),
+                date_from_str=applied_date_from,
+                date_to_str=applied_date_to,
             )
 
             # Clear inputs
