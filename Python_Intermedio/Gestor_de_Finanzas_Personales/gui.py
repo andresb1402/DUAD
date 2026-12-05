@@ -71,7 +71,7 @@ for item in raw_data:
         t = Transaction(
             date=item.get("date"),
             title=item.get("title"),
-            category=item.get("category"),
+            category=manager.get_category(item.get("category")),
             transaction_type=item.get("transaction_type"),
             amount=item.get("amount"),
             payment_method=item.get("payment_method")                
@@ -130,7 +130,7 @@ def get_table_data(transactions=None):
         [
             t.date,
             t.transaction_type,
-            t.category,
+            t.category.name,
             t.title,
             f"₡{t.amount:,.2f}",
             t.payment_method,
@@ -269,7 +269,7 @@ def open_transactions_window():
                 t
                 for t in filtered
                 if q in t.title.lower()
-                or q in t.category.lower()
+                or q in t.category.name.lower()
                 or q in t.transaction_type.lower()
                 or q in f"{t.amount:.2f}"
                 or q in str(t.amount)
@@ -361,7 +361,7 @@ def open_transactions_window():
             trans_window["-TITLE-"].update(editing_transaction.title)
             trans_window["-AMOUNT-"].update(str(editing_transaction.amount))
             trans_window["-DATE-"].update(editing_transaction.date)
-            trans_window["-CATEGORY-"].update(editing_transaction.category)
+            trans_window["-CATEGORY-"].update(editing_transaction.category.name)
             trans_window["-PAYMENT-"].update(
                 editing_transaction.payment_method
             )
@@ -420,7 +420,7 @@ def open_transactions_window():
                 transaction_type = "Card Partial Payment"
 
             title = values["-TITLE-"].strip()
-            category = values["-CATEGORY-"]
+            category = manager.get_category(values["-CATEGORY-"])
             amount_str = values["-AMOUNT-"].strip()
             payment_method = values["-PAYMENT-"]
             date_str = values["-DATE-"].strip()
@@ -725,7 +725,7 @@ def open_metrics_window():
             transactions_list = []
             if transactions:
                 for t in transactions:
-                    row = t.date, t.title, t.category, t.transaction_type, t.amount, t.payment_method
+                    row = t.date, t.title, t.category.name, t.transaction_type, t.amount, t.payment_method
                     transactions_list.append(row)
             else:
                 sg.popup("No data to export.", title="Empty Table")

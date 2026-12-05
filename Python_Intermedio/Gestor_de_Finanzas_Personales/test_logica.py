@@ -3,7 +3,7 @@ import re
 import json
 from data import json_file_reader, CorruptedFileError
 from datetime import datetime
-from models import Transaction, FinanceManager
+from models import Category, Transaction, FinanceManager
 
 # Fixtures
 
@@ -15,16 +15,23 @@ def empty_manager():
         fm.add_category(cat)
     return fm
 
+
 @pytest.fixture
 def populated_manager(empty_manager):
     fm = empty_manager
     
     # Test transactions
-    t1 = Transaction("01/01/2026", "Salario Enero", "Salary", "Income", 1000000, "Transfer")
-    t2 = Transaction("20/01/2026", "Supermercado", "Food", "Expense", 150000, "Credit Card")
-    t3 = Transaction("31/01/2026", "Ahorro Quincenal", "Savings", "Expense", 100000, "Transfer")
-    t4 = Transaction("05/02/2026", "Luz y Agua", "Services", "Expense", 45000, "SINPE")
-    t5 = Transaction("10/02/2026", "Pago Tarjeta", "General", "Card Payment", 50000, "Transfer")
+    cat1 = fm.get_category("Salary")
+    cat2 = fm.get_category("Food")
+    cat3 = fm.get_category("Savings")
+    cat4 = fm.get_category("Services")
+    cat5 = fm.get_category("General")
+
+    t1 = Transaction("01/01/2026", "Salario Enero", cat1, "Income", 1000000, "Transfer")
+    t2 = Transaction("20/01/2026", "Supermercado", cat2, "Expense", 150000, "Credit Card")
+    t3 = Transaction("31/01/2026", "Ahorro Quincenal", cat3, "Expense", 100000, "Transfer")
+    t4 = Transaction("05/02/2026", "Luz y Agua", cat4, "Expense", 45000, "SINPE")
+    t5 = Transaction("10/02/2026", "Pago Tarjeta", cat5, "Card Payment", 50000, "Transfer")
     
     fm.add_transaction(t1)
     fm.add_transaction(t2)
@@ -38,11 +45,38 @@ def populated_manager(empty_manager):
 # Transactions tests
 
 def test_transaction_initialization():
-    t = Transaction("12/03/2026", "Almuerzo", "Food", "Expense", 5000.0, "Cash")
+    cat = Category("Food")
+    t = Transaction("12/03/2026", "Almuerzo", cat, "Expense", 5000.0, "Cash")
     assert t.transaction_type == "Expense"
     assert t.amount == 5000.0
     assert t.month == 3
     assert t.year == 2026
+
+#Nuevos
+def test_creating_a_transaction_stores_the_category_object():
+    cat = Category("Food")
+    t = Transaction("12/03/2026", "Almuerzo", cat, "Expense", 5000.0, "Cash")
+
+    assert t.category is cat
+
+
+def test_creating_a_transaction_fails_with_no_category():
+    with pytest.raises(ValueError, match=re.escape("A category must be a Category object")):
+        Transaction("12/03/2026", "Almuerzo", None, "Expense", 5000.0, "Cash")
+
+
+def test_creating_a_transaction_fails_with_a_text_category():
+    with pytest.raises(ValueError, match=re.escape("A category must be a Category object")):
+        Transaction("12/03/2026", "Almuerzo", "Food", "Expense", 5000.0, "Cash")
+    
+
+def test_transaction_to_dict_writes_the_category_name_as_text():
+    cat = Category('Food')
+    t = Transaction("12/03/2026", "Almuerzo", cat, "Expense", 5000.0, "Cash")
+    result = t.to_dict()
+
+    assert result['category'] == "Food"
+
 
 def test_reading_a_missing_transactions_file_returns_an_empty_list(tmp_path):
     test_file = tmp_path / "transactions"
@@ -86,16 +120,19 @@ def test_reading_a_valid_transactions_file_returns_its_transactions(tmp_path):
     
 
 def test_transaction_set_date_updates_month_and_year():
-    t = Transaction("12/03/2026", "Almuerzo", "Food", "Expense", 5000.0, "Cash")
+    cat = Category("Food")
+    t = Transaction("12/03/2026", "Almuerzo", cat, "Expense", 5000.0, "Cash")
     t.set_date("01/11/2025")
     
     assert t.date == "01/11/2025"
     assert t.month == 11
     assert t.year == 2025
 
+
 def test_creating_a_transaction_fails_with_an_invalid_date():
     with pytest.raises(ValueError,  match=re.escape("Invalid date format. Please use DD/MM/YYYY.")):
-        Transaction("invalid date", "Almuerzo", "Food", "Expense", 5000.0, "Cash")
+        cat = Category("Food")
+        Transaction("invalid date", "Almuerzo", cat, "Expense", 5000.0, "Cash")
 
 # Finance Manager tests
 
@@ -174,9 +211,10 @@ def test_getting_a_category_with_caps_and_spaces_returns_the_category():
 
 def test_add_transaction_without_categories():
     fm = FinanceManager()
-    t = Transaction("01/01/2026", "Pago", "Salary", "Income", 1000, "Cash")
-    
-    with pytest.raises(ValueError, match="No categories available."):
+    cat = Category("Salary")
+    t = Transaction("01/01/2026", "Pago", cat, "Income", 1000, "Cash")
+
+    with pytest.raises(ValueError, match=re.escape("No categories available.")):
         fm.add_transaction(t)
 
 

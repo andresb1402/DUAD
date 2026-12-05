@@ -4,7 +4,6 @@ class Category:
     def __init__(self, name: str, color: str = "#FFFFFF"):
         if not name or not name.strip():
             raise ValueError("Category name cannot be empty.")
-
             
         self.name = name.strip().title()
         self.color = color
@@ -23,12 +22,15 @@ class Category:
     
 class Transaction:
     def __init__(self, date: str, title, category: Category, transaction_type: str, amount: float, payment_method):
-        self.set_date(date) 
+        if not isinstance(category, Category):
+            raise ValueError("A category must be a Category object") 
+        self.set_date(date)
         self.title = title
         self.category = category
         self.transaction_type = transaction_type
         self.amount = amount
         self.payment_method = payment_method
+
         
 
     def __str__(self):
@@ -54,7 +56,7 @@ class Transaction:
         return {
             "date": self.date,
             "title": self.title,
-            "category": self.category,
+            "category": self.category.name,
             "transaction_type": self.transaction_type,
             "amount": self.amount,
             "payment_method": self.payment_method
@@ -113,7 +115,7 @@ class FinanceManager:
     def get_savings_db(self):
         return [
             t for t in self.list_of_transactions 
-            if t.transaction_type.lower() == "expense" and t.category.lower() == "savings"
+            if t.transaction_type.lower() == "expense" and t.category.name.lower() == "savings"
         ]
 
 
@@ -124,7 +126,7 @@ class FinanceManager:
     def get_expenses_db(self):
         return [
             t for t in self.list_of_transactions 
-            if t.transaction_type.lower() == "expense" and t.category.lower() != "savings"
+            if t.transaction_type.lower() == "expense" and t.category.name.lower() != "savings"
         ]
 
 
@@ -143,7 +145,7 @@ class FinanceManager:
         )
         cc_payments = sum(
             t.amount for t in self.list_of_transactions 
-            if t.transaction_type.lower() in ["card partial payment", "card payment"] or t.category.lower() == "credit card"
+            if t.transaction_type.lower() in ["card partial payment", "card payment"] or t.category.name.lower() == "credit card"
         )
         
         return {
@@ -157,8 +159,8 @@ class FinanceManager:
         trans_month = [t for t in self.list_of_transactions if t.month == month and t.year == year]
         
         income = sum(t.amount for t in trans_month if t.transaction_type.lower() == "income")
-        expense = sum(t.amount for t in trans_month if t.transaction_type.lower() == "expense" and t.category.lower() != "savings")
-        savings = sum(t.amount for t in trans_month if t.category.lower() == "savings")
+        expense = sum(t.amount for t in trans_month if t.transaction_type.lower() == "expense" and t.category.name.lower() != "savings")
+        savings = sum(t.amount for t in trans_month if t.category.name.lower() == "savings")
         
         return {
             "income": income,
@@ -195,8 +197,8 @@ class FinanceManager:
         transactions = self.filter_by_date(date_from_str, date_to_str)
         
         income = sum(t.amount for t in transactions if t.transaction_type.lower() == "income")
-        expenses = sum(t.amount for t in transactions if t.transaction_type.lower() == "expense" and t.category.lower() != "savings")
-        savings = sum(t.amount for t in transactions if t.category.lower() == "savings")
+        expenses = sum(t.amount for t in transactions if t.transaction_type.lower() == "expense" and t.category.name.lower() != "savings")
+        savings = sum(t.amount for t in transactions if t.category.name.lower() == "savings")
         cc_payments = sum(t.amount for t in transactions if t.transaction_type.lower() in ["card payment", "card partial payment"])
 
         return [
@@ -212,8 +214,8 @@ class FinanceManager:
         transactions = self.filter_by_date(date_from_str, date_to_str)
         totals = {}
         for t in transactions:
-            if t.transaction_type.lower() == "expense" and t.category.lower() != "savings":
-                totals[t.category] = totals.get(t.category, 0.0) + t.amount
+            if t.transaction_type.lower() == "expense" and t.category.name.lower() != "savings":
+                totals[t.category.name] = totals.get(t.category.name, 0.0) + t.amount
         
         results = [[cat, f"₡{amt:,.2f}"] for cat, amt in sorted(totals.items(), key=lambda x: x[1], reverse=True)]
         if totals:
@@ -228,7 +230,7 @@ class FinanceManager:
         totals = {}
         for t in transactions:
             if t.transaction_type.lower() == "income":
-                totals[t.category] = totals.get(t.category, 0.0) + t.amount
+                totals[t.category.name] = totals.get(t.category.name, 0.0) + t.amount
         
         results = [[cat, f"₡{amt:,.2f}"] for cat, amt in sorted(totals.items(), key=lambda x: x[1], reverse=True)]
         if totals:
