@@ -2,18 +2,19 @@ from datetime import datetime
 
 class Category:
     def __init__(self, name: str, color: str = "#FFFFFF", is_active: bool = True):
-        if not name or not name.strip():
-            raise ValueError("Category name cannot be empty.")
             
-        self.name = name.strip().title()
+        self.name = self.normalize_name(name)
         self.color = color
         self.is_active = is_active
+
 
     def __str__(self):
         return self.name
 
+
     def __repr__(self):
         return f"{self.name}, Color: {self.color}"
+
 
     def to_dict(self):
         return {
@@ -21,7 +22,15 @@ class Category:
             "color": self.color,
             "is_active": self.is_active
         }
-    
+
+
+    @staticmethod
+    def normalize_name(name):
+        if not name or not name.strip():
+            raise ValueError("Category name cannot be empty.")
+        return name.strip().title()
+
+
 class Transaction:
     def __init__(self, date: str, title, category: Category, transaction_type: str, amount: float, payment_method):
         if not isinstance(category, Category):
@@ -33,10 +42,10 @@ class Transaction:
         self.amount = amount
         self.payment_method = payment_method
 
-        
 
     def __str__(self):
             return self.name
+
     
     def set_date(self, date_str: str):
         if not date_str or not date_str.strip():
@@ -54,6 +63,7 @@ class Transaction:
         self.month = dat_obj.month
         self.year = dat_obj.year
 
+
     def to_dict(self):
         return {
             "date": self.date,
@@ -63,6 +73,7 @@ class Transaction:
             "amount": self.amount,
             "payment_method": self.payment_method
         }
+
 
     def __repr__(self):
         # Defines the transactions inside a list.
@@ -102,17 +113,16 @@ class FinanceManager:
         cat = self.get_category(name)
         if cat is None:
             raise ValueError("Category does not exist.")
-        if not new_name or not new_name.strip():
-            raise ValueError("Category name cannot be empty.")
-        
-        current_key = cat.name.lower()
-        new_key = new_name.strip().lower()
+
+        clean_name = Category.normalize_name(new_name)
+        old_key = cat.name.lower()
+        new_key = clean_name.lower()
         if new_key in self.list_of_categories:
             raise ValueError(f"Category '{self.list_of_categories[new_key]}' already exists.")
         cat.name = new_key.title()
         
         self.list_of_categories[new_key] = cat
-        self.list_of_categories.pop(current_key)
+        self.list_of_categories.pop(old_key)
 
 
     def add_transaction(self, transaction):
