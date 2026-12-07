@@ -52,7 +52,7 @@ def test_transaction_initialization():
     assert t.month == 3
     assert t.year == 2026
 
-#Nuevos
+
 def test_creating_a_transaction_stores_the_category_object():
     cat = Category("Food")
     t = Transaction("12/03/2026", "Almuerzo", cat, "Expense", 5000.0, "Cash")
@@ -216,6 +216,61 @@ def test_add_transaction_without_categories():
 
     with pytest.raises(ValueError, match=re.escape("No categories available.")):
         fm.add_transaction(t)
+
+
+def test_a_new_category_is_active():
+    cat = Category("Food")
+    
+    assert cat.is_active is True
+
+
+def test_category_to_dict_includes_its_active_state():
+    cat = Category('Food', is_active = False)
+    result = cat.to_dict()
+
+    assert result['is_active'] is False
+
+
+def test_deactivating_a_category_keeps_it_in_the_manager():
+    fm = FinanceManager()
+    cat = fm.add_category("Salary")
+
+    fm.deactivate_category("Salary")
+
+    assert cat.is_active is False
+    assert fm.get_category("Salary") is cat
+
+
+def test_deactivating_an_undefined_category_raises_a_value_error():
+
+    fm = FinanceManager()
+    fm.add_category("Salary")
+
+    with pytest.raises(ValueError, match=re.escape("Category does not exist.")):
+        fm.deactivate_category("Food")
+
+
+def test_deactivating_a_category_keeps_the_category_of_its_transactions():
+    fm = FinanceManager()
+    cat = fm.add_category("Salary")
+    t = Transaction("01/01/2026", "Pago", cat, "Income", 1000, "Cash")
+    fm.add_transaction(t)
+
+    fm.deactivate_category("Salary")
+
+    assert t.category is cat
+    assert t in fm.list_of_transactions
+
+
+def test_renaming_a_category_updates_the_manager_lookup():
+    fm = FinanceManager()
+    cat = fm.add_category("Salary")
+
+    fm.rename_category("Salary", "Food")
+
+    assert fm.get_category("Food") is cat
+    assert fm.get_category("Salary") is None
+    assert cat.name == "Food"
 
 
 def test_filter_by_date(populated_manager):

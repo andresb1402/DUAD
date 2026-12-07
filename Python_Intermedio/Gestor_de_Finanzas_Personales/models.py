@@ -1,12 +1,13 @@
 from datetime import datetime
 
 class Category:
-    def __init__(self, name: str, color: str = "#FFFFFF"):
+    def __init__(self, name: str, color: str = "#FFFFFF", is_active: bool = True):
         if not name or not name.strip():
             raise ValueError("Category name cannot be empty.")
             
         self.name = name.strip().title()
         self.color = color
+        self.is_active = is_active
 
     def __str__(self):
         return self.name
@@ -17,7 +18,8 @@ class Category:
     def to_dict(self):
         return {
             "name": self.name,
-            "color": self.color
+            "color": self.color,
+            "is_active": self.is_active
         }
     
 class Transaction:
@@ -87,6 +89,30 @@ class FinanceManager:
         if clean_name in self.list_of_categories:
             return self.list_of_categories[clean_name]
         return None
+
+
+    def deactivate_category(self, name):
+        cat = self.get_category(name)
+        if cat is None:
+            raise ValueError("Category does not exist.")
+        cat.is_active = False
+
+
+    def rename_category(self, name, new_name):
+        cat = self.get_category(name)
+        if cat is None:
+            raise ValueError("Category does not exist.")
+        if not new_name or not new_name.strip():
+            raise ValueError("Category name cannot be empty.")
+        
+        current_key = cat.name.lower()
+        new_key = new_name.strip().lower()
+        if new_key in self.list_of_categories:
+            raise ValueError(f"Category '{self.list_of_categories[new_key]}' already exists.")
+        cat.name = new_key.title()
+        
+        self.list_of_categories[new_key] = cat
+        self.list_of_categories.pop(current_key)
 
 
     def add_transaction(self, transaction):
