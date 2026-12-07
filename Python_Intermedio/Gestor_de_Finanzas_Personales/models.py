@@ -119,7 +119,7 @@ class FinanceManager:
         new_key = clean_name.lower()
         if new_key in self.list_of_categories:
             raise ValueError(f"Category '{self.list_of_categories[new_key]}' already exists.")
-        cat.name = new_key.title()
+        cat.name = clean_name
         
         self.list_of_categories[new_key] = cat
         self.list_of_categories.pop(old_key)
