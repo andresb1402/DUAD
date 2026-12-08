@@ -5,9 +5,10 @@ from data import json_file_reader, save_to_file, backup_corrupted_file, save_rej
 from models import FinanceManager, Transaction
 
 DB_FILE = "transactions.json"
+CAT_FILE = "categories.json"
 manager = FinanceManager()
 
-categories_list = [
+default_categories_list = [
     "General",
     "Rims",
     "Photography",
@@ -32,9 +33,43 @@ payment_methods = [
 corrupted_transactions = []
 rejected_transactions = []
 
+# Load JSON categories file.
+try:
+    categories_json = json_file_reader(CAT_FILE)
+    for cat in categories_json:
+            name = cat.get("name")
+            color = cat.get("color", "#FFFFFF")
+            is_active = cat.get("is_active", True) 
+            manager.add_category(name, color, is_active)
+except CorruptedFileError:
+    confirm = sg.popup_yes_no(
+                    """The categories file is damaged and can't be read.
+Save a backup copy of it before starting with a default list?
+If a backup is not created, the categories file will be
+replaced the next time a change is made.""",
+                    title="Corrupted file",
+                )
+    if confirm == "Yes":
+        try:
+            backup_path = backup_corrupted_file(CAT_FILE)
+            sg.popup(f"""Backup saved in:
+{backup_path}
+The app will start with a default list of categories.""")
+            
+        except OSError as e:
+            sg.popup_error(
+            f"""The backup could not be created.
+Details: {e}
+If you continue, the damaged file will be replaced the next time a change is made, and its data can't be recovered.""")
+            
+    else:
+        sg.popup("""The damaged file was not backed up.
+It will be replaced the next time a change is made and its data can't be recovered.""")
+        
 # Add categories
-for cat in categories_list:
-    manager.add_category(cat)
+if not manager.get_active_categories():
+    for cat in default_categories_list:
+        manager.add_category(cat)
 
 # Load existing JSON data
 try:
@@ -152,6 +187,7 @@ Error: {e}""")
 
 def open_transactions_window():
     editing_transaction = None
+    active_categories_list = manager.get_active_categories()
 
     layout_transactions = [
         [sg.Text("Finance Tracker", font=("Helvetica", 16, "bold"))],
@@ -166,8 +202,8 @@ def open_transactions_window():
         [
             sg.Text("Category:"),
             sg.Combo(
-                categories_list,
-                default_value=categories_list[0],
+                active_categories_list,
+                default_value=active_categories_list[0],
                 key="-CATEGORY-",
                 readonly=True,
             ),
@@ -341,7 +377,7 @@ def open_transactions_window():
             trans_window["-AMOUNT-"].update("")
             trans_window["-DATE-"].update("")
             trans_window["-INCOME-"].update(True)
-            trans_window["-CATEGORY-"].update(categories_list[0])
+            trans_window["-CATEGORY-"].update(active_categories_list[0])
             trans_window["-PAYMENT-"].update(payment_methods[0])
             trans_window["-SAVE-"].update("Save Transaction")
 
@@ -480,7 +516,7 @@ def open_transactions_window():
     trans_window.close()
 
 def open_categories_window():
-    current_categories = categories_list
+    current_categories = manager.get_active_categories()
 
     layout_categories = [
             [sg.Text("Manage Categories", font=("Helvetica", 16, "bold"))],
@@ -493,8 +529,8 @@ def open_categories_window():
             # show categories
             [
                 sg.Combo(
-                    categories_list,
-                    default_value=categories_list[0],
+                    current_categories,
+                    default_value=current_categories[0],
                     key="-CATEGORY-",
                     readonly=True,
                 ),

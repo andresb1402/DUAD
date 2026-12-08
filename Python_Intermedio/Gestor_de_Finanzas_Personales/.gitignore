@@ -3,5 +3,6 @@ __pycache__/
 transactions_*
 .pytest_cache/
 transactions.json
+categories.json
 try_it.py
 *_report.csv

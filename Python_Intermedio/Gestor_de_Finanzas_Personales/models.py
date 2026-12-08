@@ -85,13 +85,14 @@ class FinanceManager:
         self.list_of_transactions = []
         self.list_of_categories = {}
 
-
-    def add_category(self, name):
+    def add_category(self, name, color: str = "#FFFFFF", is_active: bool = True):
         new_category = Category(name)
         key = new_category.name.lower()
         if key in self.list_of_categories:
             raise ValueError(f"Category '{self.list_of_categories[key]}' already exists.")
         self.list_of_categories[key] = new_category
+        new_category.color = color
+        new_category.is_active = is_active
         return new_category
 
 
@@ -101,6 +102,14 @@ class FinanceManager:
             return self.list_of_categories[clean_name]
         return None
 
+
+    def get_active_categories(self):
+        active_categories = []
+        for cat in self.list_of_categories.values():
+            if cat.is_active:
+                active_categories.append(cat.name)
+        return active_categories
+    
 
     def deactivate_category(self, name):
         cat = self.get_category(name)
