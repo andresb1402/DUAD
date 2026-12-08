@@ -328,6 +328,12 @@ def open_transactions_window():
         # Manage categories
         if event == "Manage Categories":
             open_categories_window()
+            active_categories_list = manager.get_active_categories()
+            current_visible_transactions = refresh_table(values["-SEARCH-"].strip(), applied_date_from, applied_date_to)
+            trans_window["-CATEGORY-"].update(
+                values=active_categories_list,
+                value=values["-CATEGORY-"] if values["-CATEGORY-"] in active_categories_list else active_categories_list[0],
+            )
             
         # Real-time search
         if event == "-SEARCH-":
@@ -535,7 +541,7 @@ def open_categories_window():
                     readonly=True,
                 ),
                 sg.Button("Edit", key="-BTN-EDIT-"),
-                sg.Button("Remove", key="-BTN-REMOVE-")
+                sg.Button("Disable", key="-BTN-DISABLE-")
             ],
             [sg.Button("Back", key="-BTN-BACK-")]
         ]
@@ -550,86 +556,68 @@ def open_categories_window():
 
         # 1. ADD CATEGORY
         if event == "-BTN-ADD-":
-            new_cat = values["-CAT-NAME-"].strip().title()
-            
-            if not new_cat:
-                sg.popup_error("Please enter a category name.")
+            try:
+                new_cat = manager.add_category(values["-CAT-NAME-"])
+            except ValueError as e:
+                sg.popup_error(str(e))
                 continue
 
-            if new_cat in current_categories:
-                sg.popup_error("Category already exists.")
-                continue
-
-        # Update list and combo
-            current_categories.append(new_cat)
-            manager.add_category(new_cat)  # Synchronize with manager
-            
+            # Update list and combo
+            current_categories = manager.get_active_categories()
             categories_window["-CATEGORY-"].update(
-                values=current_categories, value=new_cat
+                values=current_categories, value=new_cat.name
             )
             categories_window["-CAT-NAME-"].update("")
-            sg.popup("Success", f"Category '{new_cat}' added successfully!")
+            sg.popup("Success", f"Category '{new_cat.name}' added successfully!")
 
         # 2. EDIT CATEGORY
         if event == "-BTN-EDIT-":
-            selected_cat = values["-CATEGORY-"]
-            new_name = values["-CAT-NAME-"].strip()
-
-            if not selected_cat:
-                sg.popup_error("Please select a category to edit.")
+            new_name = values["-CAT-NAME-"]
+            try:
+                renamed_cat = manager.rename_category(values["-CATEGORY-"], new_name)
+            except ValueError as e:
+                sg.popup_error(str(e))
                 continue
 
-            if not new_name:
-                sg.popup_error("Please type the new category name in the input box.")
-                continue
-
-            if new_name in current_categories:
-                sg.popup_error("A category with this name already exists.")
-                continue
-
-            # Update name in list
-            idx = current_categories.index(selected_cat)
-            current_categories[idx] = new_name
-            
-            # Optional: Update in manager if method exists
-            if hasattr(manager, "edit_category"):
-                manager.edit_category(selected_cat, new_name)
+            # Refresh combo from manager
+            current_categories = manager.get_active_categories()
 
             categories_window["-CATEGORY-"].update(
-                values=current_categories, value=new_name
+                values=current_categories, value=renamed_cat.name
             )
             categories_window["-CAT-NAME-"].update("")
-            sg.popup("Success", f"Category updated to '{new_name}'.")
+            sg.popup("Success", f"Category updated to '{renamed_cat.name}'.")
 
         # 3. REMOVE CATEGORY
-        if event == "-BTN-REMOVE-":
+        if event == "-BTN-DISABLE-":
+            current_categories = manager.get_active_categories()
             selected_cat = values["-CATEGORY-"]
 
             if not selected_cat:
-                sg.popup_error("Please select a category to remove.")
+                sg.popup_error("Please select a category to disable.")
                 continue
-
+            
             if len(current_categories) <= 1:
                 sg.popup_error("At least one category must remain.")
                 continue
 
             confirm = sg.popup_yes_no(
-                f"Are you sure you want to remove '{selected_cat}'?",
-                title="Confirm Removal",
+                f"Are you sure you want to disable '{selected_cat}'?",
+                title="Confirm disable",
             )
             
             if confirm == "Yes":
-                current_categories.remove(selected_cat)
-                
-                # Optional: Remove in manager if method exists
-                if hasattr(manager, "remove_category"):
-                    manager.remove_category(selected_cat)
-
+                try:
+                    manager.deactivate_category(selected_cat)
+                except ValueError as e:
+                    sg.popup_error(str(e))
+                    continue
+                current_categories = manager.get_active_categories()
                 new_default = current_categories[0]
                 categories_window["-CATEGORY-"].update(
                     values=current_categories, value=new_default
                 )
-                sg.popup("Success", f"Category '{selected_cat}' removed.")
+                sg.popup("Success", f"Category '{selected_cat}' disabled.")
                 
     categories_window.close()
 
