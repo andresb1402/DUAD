@@ -174,13 +174,24 @@ def get_table_data(transactions=None):
     ]
 
 
-def save_from_manager_to_file():
+def save_transactions_from_manager_to_file():
     temp_trans_list = [t.to_dict() for t in manager.get_transactions()]
     try:
         save_to_file(DB_FILE, temp_trans_list)
     except OSError as e:
         sg.popup_error(f"""The last change will not be kept if you close the app.
 Error: {e}""")
+        return False
+    return True
+
+
+def save_categories_from_manager_to_file():
+    temp_cat_list = manager.get_all_categories_dict()
+    try:
+        save_to_file(CAT_FILE, temp_cat_list)
+    except OSError as e:
+        sg.popup_error(f"""The last change will not be kept if you close the app.
+    Error: {e}""")
         return False
     return True
 
@@ -435,7 +446,7 @@ def open_transactions_window():
             )
             if confirm == "Yes":
                 manager.get_transactions().remove(target_trans)
-                delete_succeeded = save_from_manager_to_file()
+                delete_succeeded = save_transactions_from_manager_to_file()
 
                 if editing_transaction == target_trans:
                     editing_transaction = None
@@ -502,7 +513,7 @@ def open_transactions_window():
                 continue
 
             # Save to JSON
-            save_succeeded = save_from_manager_to_file()
+            save_succeeded = save_transactions_from_manager_to_file()
 
             # Refresh table with active filters
             current_visible_transactions = refresh_table(
@@ -523,6 +534,7 @@ def open_transactions_window():
 
 def open_categories_window():
     current_categories = manager.get_active_categories()
+    all_categories = manager.get_all_categories_list()
 
     layout_categories = [
             [sg.Text("Manage Categories", font=("Helvetica", 16, "bold"))],
@@ -535,18 +547,41 @@ def open_categories_window():
             # show categories
             [
                 sg.Combo(
-                    current_categories,
-                    default_value=current_categories[0],
+                    all_categories,
+                    default_value=all_categories[0],
                     key="-CATEGORY-",
                     readonly=True,
+                    enable_events=True
                 ),
-                sg.Button("Edit", key="-BTN-EDIT-"),
-                sg.Button("Disable", key="-BTN-DISABLE-")
+                sg.Text(key="-CAT-STATUS-", size=(10, 1)),
+                sg.Button("Rename", key="-BTN-RENAME-"),
+                sg.Button("Disable", key="-BTN-DISABLE-"),
+                sg.Button("Enable", key="-BTN-ENABLE-")
             ],
             [sg.Button("Back", key="-BTN-BACK-")]
         ]
     
-    categories_window = sg.Window("Manage Categories", layout_categories, modal=True)
+    categories_window = sg.Window("Manage Categories", layout_categories, modal=True, finalize=True)
+
+    def refresh_status(name):
+        cat = manager.get_category(name)
+        if cat is None:
+            return
+        if cat.is_active:
+            status = "Active"
+            text_color="green"
+            disable_blocked=False
+            
+        else:
+            status = "Disabled"
+            text_color="red"
+            disable_blocked=True
+
+        categories_window["-CAT-STATUS-"].update(status, text_color=text_color)
+        categories_window["-BTN-DISABLE-"].update(disabled=disable_blocked)
+        categories_window["-BTN-ENABLE-"].update(disabled=not disable_blocked)
+
+    refresh_status(all_categories[0])
 
     while True:
         event, values = categories_window.read()
@@ -562,33 +597,45 @@ def open_categories_window():
                 sg.popup_error(str(e))
                 continue
 
+            # Save to JSON
+            save_cat_succeeded = save_categories_from_manager_to_file()
+                
             # Update list and combo
-            current_categories = manager.get_active_categories()
+            current_categories = manager.get_all_categories_list()
             categories_window["-CATEGORY-"].update(
                 values=current_categories, value=new_cat.name
             )
             categories_window["-CAT-NAME-"].update("")
-            sg.popup("Success", f"Category '{new_cat.name}' added successfully!")
+            refresh_status(new_cat.name)
+            if save_cat_succeeded:
+                sg.popup("Success", f"Category '{new_cat.name}' added successfully!")
 
-        # 2. EDIT CATEGORY
-        if event == "-BTN-EDIT-":
+        # 2. RENAME CATEGORY
+        if event == "-BTN-RENAME-":
             new_name = values["-CAT-NAME-"]
             try:
                 renamed_cat = manager.rename_category(values["-CATEGORY-"], new_name)
             except ValueError as e:
                 sg.popup_error(str(e))
                 continue
+            
+            # Save to JSON
+            save_trans_succeeded = save_transactions_from_manager_to_file()
+            save_cat_succeeded = save_categories_from_manager_to_file()
 
             # Refresh combo from manager
-            current_categories = manager.get_active_categories()
+            current_categories = manager.get_all_categories_list()
 
             categories_window["-CATEGORY-"].update(
                 values=current_categories, value=renamed_cat.name
             )
             categories_window["-CAT-NAME-"].update("")
-            sg.popup("Success", f"Category updated to '{renamed_cat.name}'.")
+            refresh_status(renamed_cat.name)
+            if save_trans_succeeded and save_cat_succeeded:
+                sg.popup("Success", f"Category updated to '{renamed_cat.name}'.")
 
-        # 3. REMOVE CATEGORY
+
+        # 3. DISABLE CATEGORY
         if event == "-BTN-DISABLE-":
             current_categories = manager.get_active_categories()
             selected_cat = values["-CATEGORY-"]
@@ -600,7 +647,7 @@ def open_categories_window():
             if len(current_categories) <= 1:
                 sg.popup_error("At least one category must remain.")
                 continue
-
+            
             confirm = sg.popup_yes_no(
                 f"Are you sure you want to disable '{selected_cat}'?",
                 title="Confirm disable",
@@ -612,13 +659,56 @@ def open_categories_window():
                 except ValueError as e:
                     sg.popup_error(str(e))
                     continue
-                current_categories = manager.get_active_categories()
-                new_default = current_categories[0]
+                current_categories = manager.get_all_categories_list()
+                new_default = selected_cat
+
+                # Save to JSON
+                save_cat_succeeded = save_categories_from_manager_to_file()
+
                 categories_window["-CATEGORY-"].update(
                     values=current_categories, value=new_default
                 )
-                sg.popup("Success", f"Category '{selected_cat}' disabled.")
+                refresh_status(selected_cat)
+                if save_cat_succeeded:
+                    sg.popup("Success", f"Category '{selected_cat}' disabled.")
+
+        # 4. ENABLE CATEGORY
+        if event == "-BTN-ENABLE-":
+            current_categories = manager.get_active_categories()
+            selected_cat = values["-CATEGORY-"]
+
+            if not selected_cat:
+                sg.popup_error("Please select a category to enable.")
+                continue
+
+            confirm = sg.popup_yes_no(
+                f"Are you sure you want to enable '{selected_cat}'?",
+                title="Confirm enable",
+            )
+            
+            if confirm == "Yes":
+                try:
+                    manager.activate_category(selected_cat)
+                except ValueError as e:
+                    sg.popup_error(str(e))
+                    continue
                 
+                current_categories = manager.get_all_categories_list()
+                new_default = selected_cat
+
+                # Save to JSON
+                save_cat_succeeded = save_categories_from_manager_to_file()
+
+                categories_window["-CATEGORY-"].update(
+                    values=current_categories, value=new_default
+                )
+                refresh_status(selected_cat)
+                if save_cat_succeeded:
+                    sg.popup("Success", f"Category '{selected_cat}' enabled.")
+
+        if event == "-CATEGORY-":
+            refresh_status(values["-CATEGORY-"])
+
     categories_window.close()
 
 def open_metrics_window():

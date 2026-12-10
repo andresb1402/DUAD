@@ -111,11 +111,32 @@ class FinanceManager:
         return active_categories
     
 
+    def get_all_categories_dict(self):
+        temp_cat_list = []
+        for cat in self.list_of_categories.values():
+            temp_cat_list.append(cat.to_dict())
+        return temp_cat_list
+
+
+    def get_all_categories_list(self):
+        temp_cat_list = []
+        for cat in self.list_of_categories.values():
+            temp_cat_list.append(cat.name)
+        return temp_cat_list
+
+    
     def deactivate_category(self, name):
         cat = self.get_category(name)
         if cat is None:
             raise ValueError("Category does not exist.")
         cat.is_active = False
+
+
+    def activate_category(self, name):
+            cat = self.get_category(name)
+            if cat is None:
+                raise ValueError("Category does not exist.")
+            cat.is_active = True
 
 
     def rename_category(self, name, new_name):
@@ -132,6 +153,7 @@ class FinanceManager:
         
         self.list_of_categories[new_key] = cat
         self.list_of_categories.pop(old_key)
+        return cat
 
 
     def add_transaction(self, transaction):
